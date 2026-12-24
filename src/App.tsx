@@ -5,7 +5,7 @@ import { HistorySidebar } from './components/HistorySidebar';
 import { Markdown } from './components/Markdown';
 import { SettingsModal } from './components/SettingsModal';
 import { bytesToBase64, toWavBase64 } from './audio';
-import { TRANSLATIONS, type Language } from './i18n';
+import { formatToolLabel, TRANSLATIONS, type Language } from './i18n';
 import type { Attachment, Conversation, Message, SystemInfo } from './vite-env';
 
 const errorText = (err: unknown) =>
@@ -607,7 +607,7 @@ export default function App() {
                     {msg.toolLogs?.map((log, i) => (
                       <details key={i} className="w-full pl-4 font-mono text-[11px] text-muted">
                         <summary className="flex cursor-pointer items-center gap-2 hover:text-accent">
-                          <Terminal className="h-3 w-3" /> {log.name}
+                          <Terminal className="h-3 w-3" /> {formatToolLabel(log.name, log.args, language)}
                         </summary>
                         <pre className="mt-2 max-h-40 select-text overflow-auto whitespace-pre-wrap break-all rounded-lg border border-line p-3">
                           {JSON.stringify(log.args)}{'\n'}{log.result}

@@ -134,3 +134,49 @@ export const TRANSLATIONS: Record<
     thinking: 'Fillyが考えています',
   },
 };
+
+export function formatToolLabel(name: string, args: Record<string, unknown>, lang: Language): string {
+  const target = String(args.target ?? args.url ?? args.dirPath ?? args.filePath ?? args.query ?? args.message ?? '').trim();
+  const short = target.length > 32 ? `${target.slice(0, 32)}…` : target;
+
+  const labels: Record<Language, Record<string, string>> = {
+    en: {
+      get_system_info: 'Checking system status',
+      open_url: short ? `Opened ${short}` : 'Opened URL',
+      open_app: short ? `Opened ${short}` : 'Opened app',
+      list_directory: short ? `Listed ${short}` : 'Listed directory',
+      read_file: short ? `Read ${short}` : 'Read file',
+      search_files: short ? `Searched "${short}"` : 'Searched files',
+      read_clipboard: 'Read clipboard',
+      write_clipboard: 'Copied to clipboard',
+      run_shell_command: 'Ran shell command',
+      set_reminder: short ? `Reminder set: ${short}` : 'Reminder set',
+    },
+    id: {
+      get_system_info: 'Mengecek status sistem',
+      open_url: short ? `Membuka ${short}` : 'Membuka tautan',
+      open_app: short ? `Membuka ${short}` : 'Membuka aplikasi',
+      list_directory: short ? `Melihat folder ${short}` : 'Melihat folder',
+      read_file: short ? `Membaca ${short}` : 'Membaca file',
+      search_files: short ? `Mencari "${short}"` : 'Mencari file',
+      read_clipboard: 'Membaca clipboard',
+      write_clipboard: 'Disalin ke clipboard',
+      run_shell_command: 'Menjalankan perintah',
+      set_reminder: short ? `Pengingat diatur: ${short}` : 'Pengingat diatur',
+    },
+    ja: {
+      get_system_info: 'システム状態を確認',
+      open_url: short ? `${short} を開きました` : 'URLを開きました',
+      open_app: short ? `${short} を開きました` : 'アプリを開きました',
+      list_directory: short ? `${short} を一覧表示` : 'フォルダを一覧表示',
+      read_file: short ? `${short} を読み込み` : 'ファイルを読み込み',
+      search_files: short ? `「${short}」を検索` : 'ファイルを検索',
+      read_clipboard: 'クリップボードを読み取り',
+      write_clipboard: 'クリップボードにコピー',
+      run_shell_command: 'コマンドを実行',
+      set_reminder: short ? `リマインダー設定: ${short}` : 'リマインダー設定',
+    },
+  };
+
+  return labels[lang][name] ?? name;
+}
