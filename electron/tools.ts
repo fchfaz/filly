@@ -337,9 +337,9 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         if (!text) throw new Error('Text is required.');
         if (process.platform === 'win32') {
           clipboard.writeText(text);
-          // Small delay so a freshly opened app (like Notepad) can finish focusing.
-          await new Promise((r) => setTimeout(r, 600));
-          await execAsync('powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys(\'^v\')"');
+          await new Promise((r) => setTimeout(r, 800));
+          const script = "$ws = New-Object -ComObject WScript.Shell; [void]$ws.AppActivate('Notepad'); Start-Sleep -Milliseconds 150; $ws.SendKeys('^v')";
+          await execAsync(script, { shell: 'powershell.exe', timeout: 5000 });
           return JSON.stringify({ typed: true, length: text.length });
         }
         throw new Error('type_text is currently supported on Windows.');
