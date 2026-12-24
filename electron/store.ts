@@ -17,40 +17,39 @@ export interface Conversation {
   updatedAt: number;
 }
 
-export type Language = 'en' | 'id' | 'ja';
-
 export interface AppSettings {
   shortcut: string;
   model: string;
   voiceEnabled: boolean;
-  language: Language;
-  voiceName: string;
-  speechRate: number;
-  persona: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
   shortcut: 'CommandOrControl+Space',
   model: 'gemini-3.8-flash',
   voiceEnabled: true,
-  language: 'en',
-  voiceName: '',
-  speechRate: 1.0,
-  persona: '',
 };
 
 const dataDir = () => app.getPath('userData');
 const conversationsFile = () => path.join(dataDir(), 'conversations.json');
 const settingsFile = () => path.join(dataDir(), 'settings.json');
 const apiKeyFile = () => path.join(dataDir(), 'api-key.enc');
-const spotifyTokenFile = () => path.join(dataDir(), 'spotify-token.enc');
 
 async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   try {
     return JSON.parse(await fs.readFile(filePath, 'utf-8')) as T;
-  } catch {
+  } catch (err) {
+    // Keep a corrupt file around instead of silently overwriting it on the next save.
+    if (err instanceof SyntaxError) await fs.copyFile(filePath, `${filePath}.bak`).catch(() => {});
     return fallback;
   }
+}
+
+// Saves arrive in bursts (every keystroke in Settings) and share one tmp file, so run them in order.
+let queue: Promise<unknown> = Promise.resolve();
+function serialize<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task);
+  queue = run.catch(() => {});
+  return run;
 }
 
 async function writeJson(filePath: string, data: unknown): Promise<void> {
@@ -66,7 +65,7 @@ export async function loadConversations(): Promise<Conversation[]> {
 }
 
 export async function saveConversations(list: Conversation[]): Promise<void> {
-  await writeJson(conversationsFile(), list);
+  await serialize(() => writeJson(conversationsFile(), list));
 }
 
 export async function loadSettings(): Promise<AppSettings> {
@@ -74,14 +73,20 @@ export async function loadSettings(): Promise<AppSettings> {
   return { ...DEFAULT_SETTINGS, ...saved };
 }
 
-export async function saveSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
-  const next = { ...(await loadSettings()), ...settings };
-  await writeJson(settingsFile(), next);
-  return next;
+export function saveSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
+  return serialize(async () => {
+    const next = { ...(await loadSettings()), ...settings };
+    await writeJson(settingsFile(), next);
+    return next;
+  });
 }
 
 /** Saves the API key encrypted with the OS keychain when available. */
-export async function saveApiKey(apiKey: string): Promise<boolean> {
+export function saveApiKey(apiKey: string): Promise<boolean> {
+  return serialize(() => writeApiKey(apiKey));
+}
+
+async function writeApiKey(apiKey: string): Promise<boolean> {
   const trimmed = apiKey.trim();
   await fs.mkdir(dataDir(), { recursive: true });
   if (!trimmed) {
@@ -100,33 +105,6 @@ export async function saveApiKey(apiKey: string): Promise<boolean> {
 export async function loadApiKey(): Promise<string> {
   try {
     const buf = await fs.readFile(apiKeyFile());
-    if (safeStorage.isEncryptionAvailable()) {
-      return safeStorage.decryptString(buf);
-    }
-    return buf.toString('utf-8');
-  } catch {
-    return '';
-  }
-}
-
-export async function saveSpotifyToken(token: string): Promise<boolean> {
-  const trimmed = token.trim();
-  await fs.mkdir(dataDir(), { recursive: true });
-  if (!trimmed) {
-    await fs.rm(spotifyTokenFile(), { force: true });
-    return true;
-  }
-  if (safeStorage.isEncryptionAvailable()) {
-    await fs.writeFile(spotifyTokenFile(), safeStorage.encryptString(trimmed));
-    return true;
-  }
-  await fs.writeFile(spotifyTokenFile(), Buffer.from(trimmed, 'utf-8'));
-  return false;
-}
-
-export async function loadSpotifyToken(): Promise<string> {
-  try {
-    const buf = await fs.readFile(spotifyTokenFile());
     if (safeStorage.isEncryptionAvailable()) {
       return safeStorage.decryptString(buf);
     }

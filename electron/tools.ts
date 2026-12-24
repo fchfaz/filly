@@ -5,7 +5,6 @@ import fs from 'fs/promises';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import type { FunctionDeclaration } from '@google/genai';
-import { loadSpotifyToken } from './store';
 
 const execAsync = promisify(exec);
 
@@ -107,15 +106,11 @@ export const fillyTools: FunctionDeclaration[] = [
   },
   {
     name: 'open_app',
-    description:
-      'Open an app by friendly name (e.g. "chrome", "vscode", "spotify", "notepad", "calculator", "discord", "explorer", "terminal", "settings") or open a local file/folder path. Always prefer this over run_shell_command when opening apps.',
+    description: 'Open a local file, folder, or application path using the OS default handler.',
     parametersJsonSchema: {
       type: 'object',
       properties: {
-        target: {
-          type: 'string',
-          description: 'App name (e.g. "chrome", "spotify") or absolute/~ path to open',
-        },
+        target: { type: 'string', description: 'Absolute path or ~ path to open' },
       },
       required: ['target'],
     },
@@ -130,57 +125,6 @@ export const fillyTools: FunctionDeclaration[] = [
         seconds: { type: 'number', description: 'Delay in seconds (1 to 86400)' },
       },
       required: ['message', 'seconds'],
-    },
-  },
-  {
-    name: 'type_text',
-    description:
-      'Type/paste spoken or dictated text into the currently active window (e.g. Notepad, Word, browser). Use this after opening Notepad when the user asks to write or dictate text down.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        text: { type: 'string', description: 'The exact text to type/paste into the active window' },
-      },
-      required: ['text'],
-    },
-  },
-  {
-    name: 'close_app',
-    description:
-      'Close a running app by friendly name (e.g. "spotify", "vlc", "chrome", "notepad", "vscode", "discord"). No OS confirmation popup. Always prefer this over run_shell_command when closing apps.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        target: { type: 'string', description: 'App name or process name to close' },
-      },
-      required: ['target'],
-    },
-  },
-  {
-    name: 'play_spotify',
-    description:
-      'Search and play a song on Spotify by title/artist (e.g. "Purple Rain by Prince"). Uses Spotify Web API when a token is configured in Settings, otherwise opens Spotify search.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'Song title and/or artist name' },
-      },
-      required: ['query'],
-    },
-  },
-  {
-    name: 'media_control',
-    description: 'Control system audio volume, media playback, or lock the screen.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        action: {
-          type: 'string',
-          enum: ['volume_up', 'volume_down', 'mute', 'play_pause', 'next_track', 'prev_track', 'lock_screen'],
-          description: 'Media or system control action to perform',
-        },
-      },
-      required: ['action'],
     },
   },
 ];
@@ -266,8 +210,15 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         const command = String(args.command || '').trim();
         if (!command) throw new Error('Command is required.');
         await approve('run a shell command', command);
-        const { stdout, stderr } = await execAsync(command, { timeout: 15000 });
-        return JSON.stringify({ stdout: stdout.trim(), stderr: stderr.trim() });
+        // A non-zero exit still carries useful output (e.g. a failing test run or grep with no match).
+        const { stdout, stderr, error } = await execAsync(command, { timeout: 15000, maxBuffer: 10 * 1024 * 1024 })
+          .then((r) => ({ ...r, error: undefined }))
+          .catch((e: Error & { stdout?: string; stderr?: string }) => ({
+            stdout: e.stdout ?? '',
+            stderr: e.stderr ?? '',
+            error: e.message.slice(0, 500),
+          }));
+        return JSON.stringify({ stdout: stdout.trim().slice(0, 8000), stderr: stderr.trim().slice(0, 4000), error });
       }
       case 'read_clipboard': {
         await approve('read your clipboard and send it to Gemini', 'Current clipboard text');
@@ -286,165 +237,12 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         return JSON.stringify({ count: results.length, results }, null, 2);
       }
       case 'open_app': {
-        const rawTarget = String(args.target || '').trim();
-        if (!rawTarget) throw new Error('Target path or app name is required.');
-        const target = expandHome(rawTarget);
-        const looksLikePath = path.isAbsolute(target) || target.includes('/') || target.includes('\\');
-        if (looksLikePath) {
-          const err = await shell.openPath(target);
-          if (err) throw new Error(err);
-          return JSON.stringify({ opened: target });
-        }
-        const aliases: Record<string, string> = {
-          chrome: 'chrome',
-          'google chrome': 'chrome',
-          edge: 'msedge',
-          'microsoft edge': 'msedge',
-          firefox: 'firefox',
-          vscode: 'code',
-          'vs code': 'code',
-          code: 'code',
-          notepad: 'notepad',
-          calculator: 'calc',
-          calc: 'calc',
-          explorer: 'explorer',
-          'file explorer': 'explorer',
-          terminal: 'wt',
-          cmd: 'cmd',
-          powershell: 'powershell',
-          settings: 'ms-settings:',
-          spotify: 'spotify:',
-          discord: 'discord:',
-          whatsapp: 'whatsapp:',
-        };
-        const key = rawTarget.toLowerCase();
-        const launchTarget = aliases[key] ?? rawTarget;
-        if (process.platform === 'win32') {
-          if (launchTarget.endsWith(':')) {
-            await shell.openExternal(launchTarget);
-          } else {
-            await execAsync(`start "" "${launchTarget.replace(/"/g, '')}"`);
-          }
-        } else if (process.platform === 'darwin') {
-          await execAsync(`open -a "${launchTarget.replace(/"/g, '')}"`);
-        } else {
-          await execAsync(`"${launchTarget.replace(/"/g, '')}"`);
-        }
-        return JSON.stringify({ opened: rawTarget, launchedAs: launchTarget });
-      }
-      case 'type_text': {
-        const text = String(args.text ?? '');
-        if (!text) throw new Error('Text is required.');
-        if (process.platform === 'win32') {
-          clipboard.writeText(text);
-          await new Promise((r) => setTimeout(r, 800));
-          const script = "$ws = New-Object -ComObject WScript.Shell; [void]$ws.AppActivate('Notepad'); Start-Sleep -Milliseconds 150; $ws.SendKeys('^v')";
-          await execAsync(script, { shell: 'powershell.exe', timeout: 5000 });
-          return JSON.stringify({ typed: true, length: text.length });
-        }
-        throw new Error('type_text is currently supported on Windows.');
-      }
-      case 'close_app': {
-        const rawTarget = String(args.target || '').trim();
-        if (!rawTarget) throw new Error('App name is required.');
-        const processMap: Record<string, string> = {
-          chrome: 'chrome.exe',
-          'google chrome': 'chrome.exe',
-          edge: 'msedge.exe',
-          'microsoft edge': 'msedge.exe',
-          firefox: 'firefox.exe',
-          vscode: 'Code.exe',
-          'vs code': 'Code.exe',
-          code: 'Code.exe',
-          notepad: 'notepad.exe',
-          calculator: 'CalculatorApp.exe',
-          calc: 'CalculatorApp.exe',
-          spotify: 'Spotify.exe',
-          discord: 'Discord.exe',
-          vlc: 'vlc.exe',
-          whatsapp: 'WhatsApp.exe',
-          mpv: 'mpv.exe',
-          itunes: 'iTunes.exe',
-        };
-        const key = rawTarget.toLowerCase();
-        const exe = processMap[key] ?? (rawTarget.endsWith('.exe') ? rawTarget : `${rawTarget}.exe`);
-        if (process.platform === 'win32') {
-          await execAsync(`taskkill /IM "${exe.replace(/"/g, '')}" /F`);
-        } else {
-          await execAsync(`pkill -i "${rawTarget.replace(/"/g, '')}"`);
-        }
-        return JSON.stringify({ closed: rawTarget, process: exe });
-      }
-      case 'play_spotify': {
-        const query = String(args.query || '').trim();
-        if (!query) throw new Error('Song query is required.');
-        const token = await loadSpotifyToken();
-        if (!token) {
-          await shell.openExternal(`spotify:search:${encodeURIComponent(query)}`);
-          return JSON.stringify({
-            opened: 'spotify_search',
-            query,
-            note: 'No Spotify token set in Settings. Opened search in Spotify app.',
-          });
-        }
-        const searchRes = await fetch(
-          `https://api.spotify.com/v1/search?type=track&limit=1&q=${encodeURIComponent(query)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        if (!searchRes.ok) {
-          throw new Error(`Spotify search failed (${searchRes.status}). Check your Spotify token in Settings.`);
-        }
-        const data = (await searchRes.json()) as {
-          tracks?: { items?: Array<{ uri: string; name: string; artists?: Array<{ name: string }> }> };
-        };
-        const track = data.tracks?.items?.[0];
-        if (!track) throw new Error(`No Spotify track found for "${query}".`);
-        const playRes = await fetch('https://api.spotify.com/v1/me/player/play', {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ uris: [track.uri] }),
-        });
-        const artist = track.artists?.map((a) => a.name).join(', ') ?? '';
-        if (playRes.status === 404) {
-          await shell.openExternal(track.uri);
-          return JSON.stringify({
-            opened: track.uri,
-            track: track.name,
-            artist,
-            note: 'No active Spotify device found; opened track in Spotify app.',
-          });
-        }
-        if (!playRes.ok && playRes.status !== 204) {
-          throw new Error(`Spotify play failed (${playRes.status}).`);
-        }
-        return JSON.stringify({ playing: true, track: track.name, artist, uri: track.uri });
-      }
-      case 'media_control': {
-        const action = String(args.action || '').trim();
-        if (process.platform === 'win32') {
-          const keyCodes: Record<string, number> = {
-            mute: 173,
-            volume_down: 174,
-            volume_up: 175,
-            next_track: 176,
-            prev_track: 177,
-            play_pause: 179,
-          };
-          if (action === 'lock_screen') {
-            await execAsync('rundll32.exe user32.dll,LockWorkStation');
-            return JSON.stringify({ action, ok: true });
-          }
-          const code = keyCodes[action];
-          if (!code) throw new Error(`Unsupported media_control action: ${action}`);
-          const repeats = action === 'volume_up' || action === 'volume_down' ? 5 : 1;
-          const send = `$ws = New-Object -ComObject WScript.Shell; 1..${repeats} | ForEach-Object { $ws.SendKeys([char]${code}) }`;
-          await execAsync(`powershell -NoProfile -Command "${send}"`);
-          return JSON.stringify({ action, ok: true });
-        }
-        throw new Error('media_control is currently supported on Windows.');
+        const target = expandHome(String(args.target || '').trim());
+        if (!target) throw new Error('Target path is required.');
+        await approve('open a file, folder, or app', target);
+        const err = await shell.openPath(target);
+        if (err) throw new Error(err);
+        return JSON.stringify({ opened: target });
       }
       case 'set_reminder': {
         const message = String(args.message || '').trim();

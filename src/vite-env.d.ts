@@ -39,16 +39,10 @@ export interface Conversation {
   updatedAt: number;
 }
 
-export type Language = 'en' | 'id' | 'ja';
-
 export interface AppSettings {
   shortcut: string;
   model: string;
   voiceEnabled: boolean;
-  language: Language;
-  voiceName: string;
-  speechRate: number;
-  persona: string;
 }
 
 export interface ChatResponse {
@@ -66,8 +60,6 @@ export interface FillyAPI {
   saveSettings: (settings: Partial<AppSettings>) => Promise<{ settings: AppSettings; shortcutOk: boolean }>;
   getApiKey: () => Promise<string>;
   setApiKey: (apiKey: string) => Promise<boolean>;
-  getSpotifyToken: () => Promise<string>;
-  setSpotifyToken: (token: string) => Promise<boolean>;
   loadHistory: () => Promise<Conversation[]>;
   saveHistory: (list: Conversation[]) => Promise<void>;
   captureScreen: () => Promise<Attachment>;
@@ -77,14 +69,10 @@ export interface FillyAPI {
     attachments?: Attachment[];
     apiKey: string;
     model: string;
-    language?: Language;
-    persona?: string;
   }) => Promise<ChatResponse>;
   onChatChunk: (cb: (payload: { requestId?: string; delta: string }) => void) => () => void;
   onChatTool: (cb: (payload: { requestId?: string; toolLog: ToolLog }) => void) => () => void;
   transcribe: (req: { audio: string; apiKey: string; model: string }) => Promise<string>;
-  tts: (req: { text: string; apiKey: string; language?: Language; voiceName?: string }) => Promise<{ mimeType: string; data: string }>;
-  onVoiceTrigger: (cb: () => void) => () => void;
 }
 
 declare global {

@@ -35,9 +35,9 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-const INLINE_PATTERN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/[^\s<>)]+)/g;
+const INLINE_PATTERN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/[^\s<>)]*[^\s<>).,;:!?'"*`])/g;
 const LINK_PATTERN = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/;
-const CODE_BLOCK_PATTERN = /(```[\w-]*\n[\s\S]*?```)/g;
+const CODE_BLOCK_PATTERN = /(```[^\n`]*\n[\s\S]*?```)/g;
 const HEADING_PATTERN = /^(#{1,3})\s+(.*)$/;
 const LIST_PATTERN = /^[-*]\s+(.*)$/;
 
