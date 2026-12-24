@@ -110,11 +110,14 @@ exports.fillyTools = [
     },
     {
         name: 'open_app',
-        description: 'Open a local file, folder, or application path using the OS default handler.',
+        description: 'Open an app by friendly name (e.g. "chrome", "vscode", "spotify", "notepad", "calculator", "discord", "explorer", "terminal", "settings") or open a local file/folder path. Always prefer this over run_shell_command when opening apps.',
         parametersJsonSchema: {
             type: 'object',
             properties: {
-                target: { type: 'string', description: 'Absolute path or ~ path to open' },
+                target: {
+                    type: 'string',
+                    description: 'App name (e.g. "chrome", "spotify") or absolute/~ path to open',
+                },
             },
             required: ['target'],
         },
