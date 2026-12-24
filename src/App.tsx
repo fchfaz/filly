@@ -40,6 +40,7 @@ export default function App() {
   const [sysInfo, setSysInfo] = useState<SystemInfo | null>(null);
 
   const [apiKey, setApiKey] = useState('');
+  const [spotifyToken, setSpotifyToken] = useState('');
   const [model, setModel] = useState('gemini-3.8-flash');
   const [shortcut, setShortcut] = useState('CommandOrControl+Space');
   const [shortcutError, setShortcutError] = useState('');
@@ -71,11 +72,13 @@ export default function App() {
         hydratedRef.current = true;
         return;
       }
-      const [key, settings, history] = await Promise.all([
+      const [key, spToken, settings, history] = await Promise.all([
         window.filly.getApiKey(),
+        window.filly.getSpotifyToken(),
         window.filly.getSettings(),
         window.filly.loadHistory(),
       ]);
+      setSpotifyToken(spToken);
       // Migrate legacy localStorage key if present
       const legacyKey = localStorage.getItem('filly_gemini_key');
       if (!key && legacyKey) {
@@ -102,6 +105,11 @@ export default function App() {
     if (!hydratedRef.current || !window.filly) return;
     window.filly.setApiKey(apiKey);
   }, [apiKey]);
+
+  useEffect(() => {
+    if (!hydratedRef.current || !window.filly) return;
+    window.filly.setSpotifyToken(spotifyToken);
+  }, [spotifyToken]);
 
   useEffect(() => {
     if (!hydratedRef.current || !window.filly) return;
@@ -719,6 +727,8 @@ export default function App() {
         setSpeechRate={setSpeechRate}
         persona={persona}
         setPersona={setPersona}
+        spotifyToken={spotifyToken}
+        setSpotifyToken={setSpotifyToken}
       />
     </div>
   );

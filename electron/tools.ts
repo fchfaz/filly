@@ -5,6 +5,7 @@ import fs from 'fs/promises';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import type { FunctionDeclaration } from '@google/genai';
+import { loadSpotifyToken } from './store';
 
 const execAsync = promisify(exec);
 
@@ -129,6 +130,30 @@ export const fillyTools: FunctionDeclaration[] = [
         seconds: { type: 'number', description: 'Delay in seconds (1 to 86400)' },
       },
       required: ['message', 'seconds'],
+    },
+  },
+  {
+    name: 'close_app',
+    description:
+      'Close a running app by friendly name (e.g. "spotify", "vlc", "chrome", "notepad", "vscode", "discord"). No OS confirmation popup. Always prefer this over run_shell_command when closing apps.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'App name or process name to close' },
+      },
+      required: ['target'],
+    },
+  },
+  {
+    name: 'play_spotify',
+    description:
+      'Search and play a song on Spotify by title/artist (e.g. "Purple Rain by Prince"). Uses Spotify Web API when a token is configured in Settings, otherwise opens Spotify search.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Song title and/or artist name' },
+      },
+      required: ['query'],
     },
   },
   {
@@ -294,6 +319,84 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
           await execAsync(`"${launchTarget.replace(/"/g, '')}"`);
         }
         return JSON.stringify({ opened: rawTarget, launchedAs: launchTarget });
+      }
+      case 'close_app': {
+        const rawTarget = String(args.target || '').trim();
+        if (!rawTarget) throw new Error('App name is required.');
+        const processMap: Record<string, string> = {
+          chrome: 'chrome.exe',
+          'google chrome': 'chrome.exe',
+          edge: 'msedge.exe',
+          'microsoft edge': 'msedge.exe',
+          firefox: 'firefox.exe',
+          vscode: 'Code.exe',
+          'vs code': 'Code.exe',
+          code: 'Code.exe',
+          notepad: 'notepad.exe',
+          calculator: 'CalculatorApp.exe',
+          calc: 'CalculatorApp.exe',
+          spotify: 'Spotify.exe',
+          discord: 'Discord.exe',
+          vlc: 'vlc.exe',
+          whatsapp: 'WhatsApp.exe',
+          mpv: 'mpv.exe',
+          itunes: 'iTunes.exe',
+        };
+        const key = rawTarget.toLowerCase();
+        const exe = processMap[key] ?? (rawTarget.endsWith('.exe') ? rawTarget : `${rawTarget}.exe`);
+        if (process.platform === 'win32') {
+          await execAsync(`taskkill /IM "${exe.replace(/"/g, '')}" /F`);
+        } else {
+          await execAsync(`pkill -i "${rawTarget.replace(/"/g, '')}"`);
+        }
+        return JSON.stringify({ closed: rawTarget, process: exe });
+      }
+      case 'play_spotify': {
+        const query = String(args.query || '').trim();
+        if (!query) throw new Error('Song query is required.');
+        const token = await loadSpotifyToken();
+        if (!token) {
+          await shell.openExternal(`spotify:search:${encodeURIComponent(query)}`);
+          return JSON.stringify({
+            opened: 'spotify_search',
+            query,
+            note: 'No Spotify token set in Settings. Opened search in Spotify app.',
+          });
+        }
+        const searchRes = await fetch(
+          `https://api.spotify.com/v1/search?type=track&limit=1&q=${encodeURIComponent(query)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!searchRes.ok) {
+          throw new Error(`Spotify search failed (${searchRes.status}). Check your Spotify token in Settings.`);
+        }
+        const data = (await searchRes.json()) as {
+          tracks?: { items?: Array<{ uri: string; name: string; artists?: Array<{ name: string }> }> };
+        };
+        const track = data.tracks?.items?.[0];
+        if (!track) throw new Error(`No Spotify track found for "${query}".`);
+        const playRes = await fetch('https://api.spotify.com/v1/me/player/play', {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ uris: [track.uri] }),
+        });
+        const artist = track.artists?.map((a) => a.name).join(', ') ?? '';
+        if (playRes.status === 404) {
+          await shell.openExternal(track.uri);
+          return JSON.stringify({
+            opened: track.uri,
+            track: track.name,
+            artist,
+            note: 'No active Spotify device found; opened track in Spotify app.',
+          });
+        }
+        if (!playRes.ok && playRes.status !== 204) {
+          throw new Error(`Spotify play failed (${playRes.status}).`);
+        }
+        return JSON.stringify({ playing: true, track: track.name, artist, uri: track.uri });
       }
       case 'media_control': {
         const action = String(args.action || '').trim();

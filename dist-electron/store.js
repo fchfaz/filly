@@ -9,6 +9,8 @@ exports.loadSettings = loadSettings;
 exports.saveSettings = saveSettings;
 exports.saveApiKey = saveApiKey;
 exports.loadApiKey = loadApiKey;
+exports.saveSpotifyToken = saveSpotifyToken;
+exports.loadSpotifyToken = loadSpotifyToken;
 const electron_1 = require("electron");
 const promises_1 = __importDefault(require("fs/promises"));
 const path_1 = __importDefault(require("path"));
@@ -25,6 +27,7 @@ const dataDir = () => electron_1.app.getPath('userData');
 const conversationsFile = () => path_1.default.join(dataDir(), 'conversations.json');
 const settingsFile = () => path_1.default.join(dataDir(), 'settings.json');
 const apiKeyFile = () => path_1.default.join(dataDir(), 'api-key.enc');
+const spotifyTokenFile = () => path_1.default.join(dataDir(), 'spotify-token.enc');
 async function readJson(filePath, fallback) {
     try {
         return JSON.parse(await promises_1.default.readFile(filePath, 'utf-8'));
@@ -74,6 +77,32 @@ async function saveApiKey(apiKey) {
 async function loadApiKey() {
     try {
         const buf = await promises_1.default.readFile(apiKeyFile());
+        if (electron_1.safeStorage.isEncryptionAvailable()) {
+            return electron_1.safeStorage.decryptString(buf);
+        }
+        return buf.toString('utf-8');
+    }
+    catch {
+        return '';
+    }
+}
+async function saveSpotifyToken(token) {
+    const trimmed = token.trim();
+    await promises_1.default.mkdir(dataDir(), { recursive: true });
+    if (!trimmed) {
+        await promises_1.default.rm(spotifyTokenFile(), { force: true });
+        return true;
+    }
+    if (electron_1.safeStorage.isEncryptionAvailable()) {
+        await promises_1.default.writeFile(spotifyTokenFile(), electron_1.safeStorage.encryptString(trimmed));
+        return true;
+    }
+    await promises_1.default.writeFile(spotifyTokenFile(), Buffer.from(trimmed, 'utf-8'));
+    return false;
+}
+async function loadSpotifyToken() {
+    try {
+        const buf = await promises_1.default.readFile(spotifyTokenFile());
         if (electron_1.safeStorage.isEncryptionAvailable()) {
             return electron_1.safeStorage.decryptString(buf);
         }

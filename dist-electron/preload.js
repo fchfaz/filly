@@ -11,6 +11,8 @@ electron_1.contextBridge.exposeInMainWorld('filly', {
     saveSettings: (settings) => electron_1.ipcRenderer.invoke('settings:save', settings),
     getApiKey: () => electron_1.ipcRenderer.invoke('key:get'),
     setApiKey: (apiKey) => electron_1.ipcRenderer.invoke('key:set', apiKey),
+    getSpotifyToken: () => electron_1.ipcRenderer.invoke('spotify:get-token'),
+    setSpotifyToken: (token) => electron_1.ipcRenderer.invoke('spotify:set-token', token),
     loadHistory: () => electron_1.ipcRenderer.invoke('history:load'),
     saveHistory: (list) => electron_1.ipcRenderer.invoke('history:save', list),
     captureScreen: () => electron_1.ipcRenderer.invoke('screen:capture'),

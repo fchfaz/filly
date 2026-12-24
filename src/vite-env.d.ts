@@ -66,6 +66,8 @@ export interface FillyAPI {
   saveSettings: (settings: Partial<AppSettings>) => Promise<{ settings: AppSettings; shortcutOk: boolean }>;
   getApiKey: () => Promise<string>;
   setApiKey: (apiKey: string) => Promise<boolean>;
+  getSpotifyToken: () => Promise<string>;
+  setSpotifyToken: (token: string) => Promise<boolean>;
   loadHistory: () => Promise<Conversation[]>;
   saveHistory: (list: Conversation[]) => Promise<void>;
   captureScreen: () => Promise<Attachment>;

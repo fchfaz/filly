@@ -24,6 +24,8 @@ interface SettingsModalProps {
   setSpeechRate: (v: number) => void;
   persona: string;
   setPersona: (v: string) => void;
+  spotifyToken: string;
+  setSpotifyToken: (v: string) => void;
 }
 
 const field = 'w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white outline-none focus:border-accent';
@@ -58,6 +60,12 @@ export function SettingsModal(p: SettingsModalProps) {
           <span>{t.apiKeyLabel}</span>
           <input type="password" autoFocus autoComplete="off" value={p.apiKey} onChange={(e) => p.setApiKey(e.target.value)} placeholder={t.apiKeyPlaceholder} className={field} />
           <span className="block">{t.apiKeyHelp}</span>
+        </label>
+
+        <label className="block space-y-2 text-xs text-muted">
+          <span>{t.spotifyTokenLabel}</span>
+          <input type="password" autoComplete="off" value={p.spotifyToken} onChange={(e) => p.setSpotifyToken(e.target.value)} placeholder={t.spotifyTokenPlaceholder} className={field} />
+          <span className="block">{t.spotifyTokenHelp}</span>
         </label>
 
         <label className="block space-y-2 text-xs text-muted">

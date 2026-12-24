@@ -43,6 +43,7 @@ const dataDir = () => app.getPath('userData');
 const conversationsFile = () => path.join(dataDir(), 'conversations.json');
 const settingsFile = () => path.join(dataDir(), 'settings.json');
 const apiKeyFile = () => path.join(dataDir(), 'api-key.enc');
+const spotifyTokenFile = () => path.join(dataDir(), 'spotify-token.enc');
 
 async function readJson<T>(filePath: string, fallback: T): Promise<T> {
   try {
@@ -99,6 +100,33 @@ export async function saveApiKey(apiKey: string): Promise<boolean> {
 export async function loadApiKey(): Promise<string> {
   try {
     const buf = await fs.readFile(apiKeyFile());
+    if (safeStorage.isEncryptionAvailable()) {
+      return safeStorage.decryptString(buf);
+    }
+    return buf.toString('utf-8');
+  } catch {
+    return '';
+  }
+}
+
+export async function saveSpotifyToken(token: string): Promise<boolean> {
+  const trimmed = token.trim();
+  await fs.mkdir(dataDir(), { recursive: true });
+  if (!trimmed) {
+    await fs.rm(spotifyTokenFile(), { force: true });
+    return true;
+  }
+  if (safeStorage.isEncryptionAvailable()) {
+    await fs.writeFile(spotifyTokenFile(), safeStorage.encryptString(trimmed));
+    return true;
+  }
+  await fs.writeFile(spotifyTokenFile(), Buffer.from(trimmed, 'utf-8'));
+  return false;
+}
+
+export async function loadSpotifyToken(): Promise<string> {
+  try {
+    const buf = await fs.readFile(spotifyTokenFile());
     if (safeStorage.isEncryptionAvailable()) {
       return safeStorage.decryptString(buf);
     }

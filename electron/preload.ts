@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('filly', {
   saveSettings: (settings: unknown) => ipcRenderer.invoke('settings:save', settings),
   getApiKey: () => ipcRenderer.invoke('key:get'),
   setApiKey: (apiKey: string) => ipcRenderer.invoke('key:set', apiKey),
+  getSpotifyToken: () => ipcRenderer.invoke('spotify:get-token'),
+  setSpotifyToken: (token: string) => ipcRenderer.invoke('spotify:set-token', token),
   loadHistory: () => ipcRenderer.invoke('history:load'),
   saveHistory: (list: unknown) => ipcRenderer.invoke('history:save', list),
   captureScreen: () => ipcRenderer.invoke('screen:capture'),
