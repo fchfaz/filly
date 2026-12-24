@@ -133,6 +133,18 @@ export const fillyTools: FunctionDeclaration[] = [
     },
   },
   {
+    name: 'type_text',
+    description:
+      'Type/paste spoken or dictated text into the currently active window (e.g. Notepad, Word, browser). Use this after opening Notepad when the user asks to write or dictate text down.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'The exact text to type/paste into the active window' },
+      },
+      required: ['text'],
+    },
+  },
+  {
     name: 'close_app',
     description:
       'Close a running app by friendly name (e.g. "spotify", "vlc", "chrome", "notepad", "vscode", "discord"). No OS confirmation popup. Always prefer this over run_shell_command when closing apps.',
@@ -319,6 +331,18 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
           await execAsync(`"${launchTarget.replace(/"/g, '')}"`);
         }
         return JSON.stringify({ opened: rawTarget, launchedAs: launchTarget });
+      }
+      case 'type_text': {
+        const text = String(args.text ?? '');
+        if (!text) throw new Error('Text is required.');
+        if (process.platform === 'win32') {
+          clipboard.writeText(text);
+          // Small delay so a freshly opened app (like Notepad) can finish focusing.
+          await new Promise((r) => setTimeout(r, 600));
+          await execAsync('powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys(\'^v\')"');
+          return JSON.stringify({ typed: true, length: text.length });
+        }
+        throw new Error('type_text is currently supported on Windows.');
       }
       case 'close_app': {
         const rawTarget = String(args.target || '').trim();
