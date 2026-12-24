@@ -22,6 +22,8 @@ interface SettingsModalProps {
   setVoiceName: (v: string) => void;
   speechRate: number;
   setSpeechRate: (v: number) => void;
+  persona: string;
+  setPersona: (v: string) => void;
 }
 
 const field = 'w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white outline-none focus:border-accent';
@@ -122,6 +124,17 @@ export function SettingsModal(p: SettingsModalProps) {
             </label>
           </div>
         )}
+
+        <label className="block space-y-2 text-xs text-muted">
+          <span>{t.personaLabel}</span>
+          <textarea
+            rows={2}
+            value={p.persona}
+            onChange={(e) => p.setPersona(e.target.value)}
+            placeholder={t.personaPlaceholder}
+            className={`${field} resize-none`}
+          />
+        </label>
 
         <button type="submit" className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-ink">{t.done}</button>
       </form>

@@ -48,6 +48,7 @@ export interface AppSettings {
   language: Language;
   voiceName: string;
   speechRate: number;
+  persona: string;
 }
 
 export interface ChatResponse {
@@ -75,6 +76,7 @@ export interface FillyAPI {
     apiKey: string;
     model: string;
     language?: Language;
+    persona?: string;
   }) => Promise<ChatResponse>;
   onChatChunk: (cb: (payload: { requestId?: string; delta: string }) => void) => () => void;
   onChatTool: (cb: (payload: { requestId?: string; toolLog: ToolLog }) => void) => () => void;

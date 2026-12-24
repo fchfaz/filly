@@ -47,6 +47,7 @@ export default function App() {
   const [language, setLanguage] = useState<Language>('en');
   const [voiceName, setVoiceName] = useState('');
   const [speechRate, setSpeechRate] = useState(1.0);
+  const [persona, setPersona] = useState('');
   const hydratedRef = useRef(false);
   const t = TRANSLATIONS[language];
 
@@ -89,6 +90,7 @@ export default function App() {
       setLanguage(settings.language || 'en');
       setVoiceName(settings.voiceName || '');
       setSpeechRate(typeof settings.speechRate === 'number' ? settings.speechRate : 1.0);
+      setPersona(settings.persona || '');
       setConversations(history);
       hydratedRef.current = true;
     };
@@ -102,9 +104,9 @@ export default function App() {
 
   useEffect(() => {
     if (!hydratedRef.current || !window.filly) return;
-    window.filly.saveSettings({ model, voiceEnabled, language, voiceName, speechRate });
+    window.filly.saveSettings({ model, voiceEnabled, language, voiceName, speechRate, persona });
     if (!voiceEnabled) window.speechSynthesis?.cancel();
-  }, [model, voiceEnabled, language, voiceName, speechRate]);
+  }, [model, voiceEnabled, language, voiceName, speechRate, persona]);
 
   useEffect(() => {
     if (messages.length) bottomRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth' });
@@ -317,6 +319,7 @@ export default function App() {
         apiKey,
         model,
         language,
+        persona,
       });
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (activeRequestIdRef.current !== requestId) return;
@@ -705,6 +708,8 @@ export default function App() {
         setVoiceName={setVoiceName}
         speechRate={speechRate}
         setSpeechRate={setSpeechRate}
+        persona={persona}
+        setPersona={setPersona}
       />
     </div>
   );

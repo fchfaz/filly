@@ -23,6 +23,8 @@ export const TRANSLATIONS: Record<
     shortcutLabel: string;
     shortcutError: string;
     modelLabel: string;
+    personaLabel: string;
+    personaPlaceholder: string;
     languageLabel: string;
     voiceLabel: string;
     voiceAuto: string;
@@ -53,6 +55,8 @@ export const TRANSLATIONS: Record<
     shortcutLabel: 'Toggle shortcut',
     shortcutError: 'Could not register that shortcut.',
     modelLabel: 'Model',
+    personaLabel: 'Memory / custom persona',
+    personaPlaceholder: 'e.g. Call me Alex. Be casual and brief.',
     languageLabel: 'Language',
     voiceLabel: 'Voice',
     voiceAuto: 'Auto (by language)',
@@ -82,6 +86,8 @@ export const TRANSLATIONS: Record<
     shortcutLabel: 'Pintasan buka/tutup',
     shortcutError: 'Tidak dapat mendaftarkan pintasan tersebut.',
     modelLabel: 'Model',
+    personaLabel: 'Memori / persona kustom',
+    personaPlaceholder: 'mis. Panggil saya Faizal. Jawab santai dan singkat.',
     languageLabel: 'Bahasa',
     voiceLabel: 'Suara',
     voiceAuto: 'Otomatis (sesuai bahasa)',
@@ -111,6 +117,8 @@ export const TRANSLATIONS: Record<
     shortcutLabel: '表示切り替えショートカット',
     shortcutError: 'そのショートカットは登録できませんでした。',
     modelLabel: 'モデル',
+    personaLabel: 'メモリ / カスタム指示',
+    personaPlaceholder: '例：丁寧かつ簡潔に答えてください。',
     languageLabel: '言語',
     voiceLabel: '声',
     voiceAuto: '自動（言語に合わせる）',

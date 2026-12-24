@@ -26,6 +26,7 @@ export interface AppSettings {
   language: Language;
   voiceName: string;
   speechRate: number;
+  persona: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -35,6 +36,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   language: 'en',
   voiceName: '',
   speechRate: 1.0,
+  persona: '',
 };
 
 const dataDir = () => app.getPath('userData');

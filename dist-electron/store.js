@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS = {
     language: 'en',
     voiceName: '',
     speechRate: 1.0,
+    persona: '',
 };
 const dataDir = () => electron_1.app.getPath('userData');
 const conversationsFile = () => path_1.default.join(dataDir(), 'conversations.json');
