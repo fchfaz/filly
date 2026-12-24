@@ -45,6 +45,8 @@ export default function App() {
   const [shortcutError, setShortcutError] = useState('');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [language, setLanguage] = useState<Language>('en');
+  const [voiceName, setVoiceName] = useState('');
+  const [speechRate, setSpeechRate] = useState(1.0);
   const hydratedRef = useRef(false);
   const t = TRANSLATIONS[language];
 
@@ -85,6 +87,8 @@ export default function App() {
       setShortcut(settings.shortcut);
       setVoiceEnabled(settings.voiceEnabled);
       setLanguage(settings.language || 'en');
+      setVoiceName(settings.voiceName || '');
+      setSpeechRate(typeof settings.speechRate === 'number' ? settings.speechRate : 1.0);
       setConversations(history);
       hydratedRef.current = true;
     };
@@ -98,9 +102,9 @@ export default function App() {
 
   useEffect(() => {
     if (!hydratedRef.current || !window.filly) return;
-    window.filly.saveSettings({ model, voiceEnabled, language });
+    window.filly.saveSettings({ model, voiceEnabled, language, voiceName, speechRate });
     if (!voiceEnabled) window.speechSynthesis?.cancel();
-  }, [model, voiceEnabled, language]);
+  }, [model, voiceEnabled, language, voiceName, speechRate]);
 
   useEffect(() => {
     if (messages.length) bottomRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth' });
@@ -190,10 +194,11 @@ export default function App() {
 
         if (window.filly?.tts && apiKey.trim()) {
           try {
-            const current = await window.filly.tts({ text: sentence, apiKey, language });
+            const current = await window.filly.tts({ text: sentence, apiKey, language, voiceName: voiceName || undefined });
             if (speakTokenRef.current !== token) return;
             await new Promise<void>((resolve, reject) => {
               const audio = new Audio(`data:${current.mimeType};base64,${current.data}`);
+              audio.playbackRate = speechRate;
               audioPlayerRef.current = audio;
               audio.onended = () => {
                 if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
@@ -219,7 +224,7 @@ export default function App() {
           utterance.lang = localeMap[language];
           const voice = pickVoice(language);
           if (voice) utterance.voice = voice;
-          utterance.rate = 1.0;
+          utterance.rate = speechRate;
           utterance.onend = () => resolve();
           utterance.onerror = () => resolve();
           window.speechSynthesis.speak(utterance);
@@ -696,6 +701,10 @@ export default function App() {
         setVoiceEnabled={setVoiceEnabled}
         language={language}
         setLanguage={setLanguage}
+        voiceName={voiceName}
+        setVoiceName={setVoiceName}
+        speechRate={speechRate}
+        setSpeechRate={setSpeechRate}
       />
     </div>
   );

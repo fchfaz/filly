@@ -24,6 +24,8 @@ export interface AppSettings {
   model: string;
   voiceEnabled: boolean;
   language: Language;
+  voiceName: string;
+  speechRate: number;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -31,6 +33,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   model: 'gemini-3.8-flash',
   voiceEnabled: true,
   language: 'en',
+  voiceName: '',
+  speechRate: 1.0,
 };
 
 const dataDir = () => app.getPath('userData');

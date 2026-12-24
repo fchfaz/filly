@@ -341,14 +341,14 @@ const pcmToWav = (pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerSample =
   return Buffer.concat([header, pcm]);
 };
 
-ipcMain.handle('ai:tts', async (_event, req: { text: string; apiKey: string; language?: 'en' | 'id' | 'ja' }) => {
+ipcMain.handle('ai:tts', async (_event, req: { text: string; apiKey: string; language?: 'en' | 'id' | 'ja'; voiceName?: string }) => {
   const ai = await createClient(req.apiKey);
   const voiceByLang: Record<'en' | 'id' | 'ja', string> = {
     en: 'Kore',
     id: 'Puck',
     ja: 'Aoede',
   };
-  const voiceName = voiceByLang[req.language ?? 'en'] ?? 'Kore';
+  const voiceName = req.voiceName?.trim() || voiceByLang[req.language ?? 'en'] || 'Kore';
   const response = await ai.models.generateContent({
     model: 'gemini-2.5-flash-preview-tts',
     contents: [{ parts: [{ text: req.text }] }],

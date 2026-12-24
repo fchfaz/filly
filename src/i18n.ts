@@ -24,6 +24,9 @@ export const TRANSLATIONS: Record<
     shortcutError: string;
     modelLabel: string;
     languageLabel: string;
+    voiceLabel: string;
+    voiceAuto: string;
+    speechRateLabel: string;
     spokenReplies: string;
     done: string;
     attachFile: string;
@@ -51,6 +54,9 @@ export const TRANSLATIONS: Record<
     shortcutError: 'Could not register that shortcut.',
     modelLabel: 'Model',
     languageLabel: 'Language',
+    voiceLabel: 'Voice',
+    voiceAuto: 'Auto (by language)',
+    speechRateLabel: 'Speech speed',
     spokenReplies: 'Spoken replies',
     done: 'Done',
     attachFile: 'Attach file',
@@ -77,6 +83,9 @@ export const TRANSLATIONS: Record<
     shortcutError: 'Tidak dapat mendaftarkan pintasan tersebut.',
     modelLabel: 'Model',
     languageLabel: 'Bahasa',
+    voiceLabel: 'Suara',
+    voiceAuto: 'Otomatis (sesuai bahasa)',
+    speechRateLabel: 'Kecepatan bicara',
     spokenReplies: 'Balasan suara',
     done: 'Selesai',
     attachFile: 'Lampirkan file',
@@ -103,6 +112,9 @@ export const TRANSLATIONS: Record<
     shortcutError: 'そのショートカットは登録できませんでした。',
     modelLabel: 'モデル',
     languageLabel: '言語',
+    voiceLabel: '声',
+    voiceAuto: '自動（言語に合わせる）',
+    speechRateLabel: '読み上げ速度',
     spokenReplies: '音声読み上げ',
     done: '完了',
     attachFile: 'ファイルを添付',

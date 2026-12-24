@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { LANGUAGE_OPTIONS, TRANSLATIONS, type Language } from '../i18n';
 
+const VOICE_OPTIONS = ['Kore', 'Puck', 'Aoede', 'Zephyr', 'Charon', 'Fenrir', 'Leda', 'Orus'];
+
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
@@ -16,6 +18,10 @@ interface SettingsModalProps {
   setVoiceEnabled: (v: boolean) => void;
   language: Language;
   setLanguage: (v: Language) => void;
+  voiceName: string;
+  setVoiceName: (v: string) => void;
+  speechRate: number;
+  setSpeechRate: (v: number) => void;
 }
 
 const field = 'w-full rounded-xl border border-line bg-ink px-3 py-2.5 text-sm text-white outline-none focus:border-accent';
@@ -86,6 +92,36 @@ export function SettingsModal(p: SettingsModalProps) {
           {t.spokenReplies}
           <input type="checkbox" checked={p.voiceEnabled} onChange={(e) => p.setVoiceEnabled(e.target.checked)} className="h-4 w-4 accent-accent" />
         </label>
+
+        {p.voiceEnabled && (
+          <div className="space-y-4">
+            <label className="block space-y-2 text-xs text-muted">
+              <span>{t.voiceLabel}</span>
+              <select value={p.voiceName} onChange={(e) => p.setVoiceName(e.target.value)} className={field}>
+                <option value="">{t.voiceAuto}</option>
+                {VOICE_OPTIONS.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-2 text-xs text-muted">
+              <span className="flex justify-between">
+                <span>{t.speechRateLabel}</span>
+                <span className="font-mono text-slate-200">{p.speechRate.toFixed(2)}x</span>
+              </span>
+              <input
+                type="range"
+                min={0.75}
+                max={1.5}
+                step={0.05}
+                value={p.speechRate}
+                onChange={(e) => p.setSpeechRate(Number(e.target.value))}
+                className="w-full accent-accent"
+              />
+            </label>
+          </div>
+        )}
 
         <button type="submit" className="w-full rounded-full bg-accent py-2.5 text-sm font-medium text-ink">{t.done}</button>
       </form>

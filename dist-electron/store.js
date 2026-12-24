@@ -17,6 +17,8 @@ const DEFAULT_SETTINGS = {
     model: 'gemini-3.8-flash',
     voiceEnabled: true,
     language: 'en',
+    voiceName: '',
+    speechRate: 1.0,
 };
 const dataDir = () => electron_1.app.getPath('userData');
 const conversationsFile = () => path_1.default.join(dataDir(), 'conversations.json');

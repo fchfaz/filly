@@ -46,6 +46,8 @@ export interface AppSettings {
   model: string;
   voiceEnabled: boolean;
   language: Language;
+  voiceName: string;
+  speechRate: number;
 }
 
 export interface ChatResponse {
@@ -77,7 +79,7 @@ export interface FillyAPI {
   onChatChunk: (cb: (payload: { requestId?: string; delta: string }) => void) => () => void;
   onChatTool: (cb: (payload: { requestId?: string; toolLog: ToolLog }) => void) => () => void;
   transcribe: (req: { audio: string; apiKey: string; model: string }) => Promise<string>;
-  tts: (req: { text: string; apiKey: string; language?: Language }) => Promise<{ mimeType: string; data: string }>;
+  tts: (req: { text: string; apiKey: string; language?: Language; voiceName?: string }) => Promise<{ mimeType: string; data: string }>;
 }
 
 declare global {

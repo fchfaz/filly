@@ -315,7 +315,7 @@ electron_1.ipcMain.handle('ai:tts', async (_event, req) => {
         id: 'Puck',
         ja: 'Aoede',
     };
-    const voiceName = voiceByLang[req.language ?? 'en'] ?? 'Kore';
+    const voiceName = req.voiceName?.trim() || voiceByLang[req.language ?? 'en'] || 'Kore';
     const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-preview-tts',
         contents: [{ parts: [{ text: req.text }] }],
