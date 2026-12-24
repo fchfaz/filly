@@ -161,8 +161,10 @@ export default function App() {
   };
 
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const speakTokenRef = useRef(0);
 
   const stopSpeaking = () => {
+    speakTokenRef.current += 1;
     window.speechSynthesis?.cancel();
     if (audioPlayerRef.current) {
       audioPlayerRef.current.pause();
@@ -170,31 +172,61 @@ export default function App() {
     }
   };
 
+  const splitIntoSpeechChunks = (text: string): string[] => {
+    const clean = text.replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    // Split on English, Indonesian, or Japanese sentence endings.
+    const parts = clean.split(/(?<=[.!?。！？])\s+/).map((s) => s.trim()).filter(Boolean);
+    return parts.length ? parts : [clean];
+  };
+
   const speak = async (text: string) => {
     if (!voiceEnabled) return;
     stopSpeaking();
-    // Strip simple markdown formatting so TTS doesn't read out symbols.
-    const clean = text.replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!clean) return;
+    const token = speakTokenRef.current;
+    const chunks = splitIntoSpeechChunks(text);
+    if (!chunks.length) return;
 
-    // Try Gemini neural TTS first (natural non-Microsoft voices for EN / ID / JA).
+    // Try Gemini neural TTS with sentence-level prefetching for low latency.
     if (window.filly?.tts && apiKey.trim()) {
       try {
-        const { mimeType, data } = await window.filly.tts({ text: clean, apiKey, language });
-        const audio = new Audio(`data:${mimeType};base64,${data}`);
-        audioPlayerRef.current = audio;
-        audio.onended = () => {
-          if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
-        };
-        await audio.play();
+        let nextPromise: Promise<{ mimeType: string; data: string }> | null =
+          window.filly.tts({ text: chunks[0], apiKey, language });
+
+        for (let i = 0; i < chunks.length; i++) {
+          if (speakTokenRef.current !== token) return;
+          const current = await nextPromise!;
+          if (speakTokenRef.current !== token) return;
+
+          // Prefetch the next sentence while the current one plays.
+          nextPromise =
+            i + 1 < chunks.length
+              ? window.filly.tts({ text: chunks[i + 1], apiKey, language })
+              : null;
+
+          await new Promise<void>((resolve, reject) => {
+            const audio = new Audio(`data:${current.mimeType};base64,${current.data}`);
+            audioPlayerRef.current = audio;
+            audio.onended = () => {
+              if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
+              resolve();
+            };
+            audio.onerror = () => {
+              if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
+              reject(new Error('Audio playback failed'));
+            };
+            audio.play().catch(reject);
+          });
+        }
         return;
       } catch {
-        // Fallback to local speechSynthesis if TTS API is unavailable or quota-limited.
+        if (speakTokenRef.current !== token) return;
+        // Fallback to local speechSynthesis if TTS API fails or is rate-limited.
       }
     }
 
-    if (!('speechSynthesis' in window)) return;
-    const utterance = new SpeechSynthesisUtterance(clean);
+    if (!('speechSynthesis' in window) || speakTokenRef.current !== token) return;
+    const utterance = new SpeechSynthesisUtterance(chunks.join(' '));
     const localeMap: Record<Language, string> = { en: 'en-US', id: 'id-ID', ja: 'ja-JP' };
     utterance.lang = localeMap[language];
     const voice = pickVoice(language);

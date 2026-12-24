@@ -231,13 +231,56 @@ async function executeTool(name, args) {
                 return JSON.stringify({ count: results.length, results }, null, 2);
             }
             case 'open_app': {
-                const target = expandHome(String(args.target || '').trim());
-                if (!target)
-                    throw new Error('Target path is required.');
-                const err = await electron_1.shell.openPath(target);
-                if (err)
-                    throw new Error(err);
-                return JSON.stringify({ opened: target });
+                const rawTarget = String(args.target || '').trim();
+                if (!rawTarget)
+                    throw new Error('Target path or app name is required.');
+                const target = expandHome(rawTarget);
+                const looksLikePath = path_1.default.isAbsolute(target) || target.includes('/') || target.includes('\\');
+                if (looksLikePath) {
+                    const err = await electron_1.shell.openPath(target);
+                    if (err)
+                        throw new Error(err);
+                    return JSON.stringify({ opened: target });
+                }
+                const aliases = {
+                    chrome: 'chrome',
+                    'google chrome': 'chrome',
+                    edge: 'msedge',
+                    'microsoft edge': 'msedge',
+                    firefox: 'firefox',
+                    vscode: 'code',
+                    'vs code': 'code',
+                    code: 'code',
+                    notepad: 'notepad',
+                    calculator: 'calc',
+                    calc: 'calc',
+                    explorer: 'explorer',
+                    'file explorer': 'explorer',
+                    terminal: 'wt',
+                    cmd: 'cmd',
+                    powershell: 'powershell',
+                    settings: 'ms-settings:',
+                    spotify: 'spotify:',
+                    discord: 'discord:',
+                    whatsapp: 'whatsapp:',
+                };
+                const key = rawTarget.toLowerCase();
+                const launchTarget = aliases[key] ?? rawTarget;
+                if (process.platform === 'win32') {
+                    if (launchTarget.endsWith(':')) {
+                        await electron_1.shell.openExternal(launchTarget);
+                    }
+                    else {
+                        await execAsync(`start "" "${launchTarget.replace(/"/g, '')}"`);
+                    }
+                }
+                else if (process.platform === 'darwin') {
+                    await execAsync(`open -a "${launchTarget.replace(/"/g, '')}"`);
+                }
+                else {
+                    await execAsync(`"${launchTarget.replace(/"/g, '')}"`);
+                }
+                return JSON.stringify({ opened: rawTarget, launchedAs: launchTarget });
             }
             case 'set_reminder': {
                 const message = String(args.message || '').trim();
