@@ -27,4 +27,9 @@ electron_1.contextBridge.exposeInMainWorld('filly', {
     },
     transcribe: (req) => electron_1.ipcRenderer.invoke('ai:transcribe', req),
     tts: (req) => electron_1.ipcRenderer.invoke('ai:tts', req),
+    onVoiceTrigger: (cb) => {
+        const listener = () => cb();
+        electron_1.ipcRenderer.on('voice:trigger', listener);
+        return () => electron_1.ipcRenderer.removeListener('voice:trigger', listener);
+    },
 });

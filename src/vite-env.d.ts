@@ -82,6 +82,7 @@ export interface FillyAPI {
   onChatTool: (cb: (payload: { requestId?: string; toolLog: ToolLog }) => void) => () => void;
   transcribe: (req: { audio: string; apiKey: string; model: string }) => Promise<string>;
   tts: (req: { text: string; apiKey: string; language?: Language; voiceName?: string }) => Promise<{ mimeType: string; data: string }>;
+  onVoiceTrigger: (cb: () => void) => () => void;
 }
 
 declare global {

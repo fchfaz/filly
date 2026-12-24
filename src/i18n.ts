@@ -150,6 +150,7 @@ export function formatToolLabel(name: string, args: Record<string, unknown>, lan
       read_clipboard: 'Read clipboard',
       write_clipboard: 'Copied to clipboard',
       run_shell_command: 'Ran shell command',
+      media_control: short ? `Media: ${short}` : 'Media control',
       set_reminder: short ? `Reminder set: ${short}` : 'Reminder set',
     },
     id: {
@@ -162,6 +163,7 @@ export function formatToolLabel(name: string, args: Record<string, unknown>, lan
       read_clipboard: 'Membaca clipboard',
       write_clipboard: 'Disalin ke clipboard',
       run_shell_command: 'Menjalankan perintah',
+      media_control: short ? `Media: ${short}` : 'Kontrol media',
       set_reminder: short ? `Pengingat diatur: ${short}` : 'Pengingat diatur',
     },
     ja: {
@@ -174,6 +176,7 @@ export function formatToolLabel(name: string, args: Record<string, unknown>, lan
       read_clipboard: 'クリップボードを読み取り',
       write_clipboard: 'クリップボードにコピー',
       run_shell_command: 'コマンドを実行',
+      media_control: short ? `メディア: ${short}` : 'メディア操作',
       set_reminder: short ? `リマインダー設定: ${short}` : 'リマインダー設定',
     },
   };

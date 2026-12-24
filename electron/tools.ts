@@ -131,6 +131,21 @@ export const fillyTools: FunctionDeclaration[] = [
       required: ['message', 'seconds'],
     },
   },
+  {
+    name: 'media_control',
+    description: 'Control system audio volume, media playback, or lock the screen.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['volume_up', 'volume_down', 'mute', 'play_pause', 'next_track', 'prev_track', 'lock_screen'],
+          description: 'Media or system control action to perform',
+        },
+      },
+      required: ['action'],
+    },
+  },
 ];
 
 async function searchFiles(rootDir: string, query: string, maxResults = 30, maxDepth = 4): Promise<string[]> {
@@ -279,6 +294,30 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
           await execAsync(`"${launchTarget.replace(/"/g, '')}"`);
         }
         return JSON.stringify({ opened: rawTarget, launchedAs: launchTarget });
+      }
+      case 'media_control': {
+        const action = String(args.action || '').trim();
+        if (process.platform === 'win32') {
+          const keyCodes: Record<string, number> = {
+            mute: 173,
+            volume_down: 174,
+            volume_up: 175,
+            next_track: 176,
+            prev_track: 177,
+            play_pause: 179,
+          };
+          if (action === 'lock_screen') {
+            await execAsync('rundll32.exe user32.dll,LockWorkStation');
+            return JSON.stringify({ action, ok: true });
+          }
+          const code = keyCodes[action];
+          if (!code) throw new Error(`Unsupported media_control action: ${action}`);
+          const repeats = action === 'volume_up' || action === 'volume_down' ? 5 : 1;
+          const send = `$ws = New-Object -ComObject WScript.Shell; 1..${repeats} | ForEach-Object { $ws.SendKeys([char]${code}) }`;
+          await execAsync(`powershell -NoProfile -Command "${send}"`);
+          return JSON.stringify({ action, ok: true });
+        }
+        throw new Error('media_control is currently supported on Windows.');
       }
       case 'set_reminder': {
         const message = String(args.message || '').trim();

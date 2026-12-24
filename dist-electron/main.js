@@ -29,6 +29,20 @@ function toggleWindow() {
         mainWindow.focus();
     }
 }
+function triggerVoice() {
+    if (!mainWindow) {
+        createWindow();
+        return;
+    }
+    if (!mainWindow.isVisible() || mainWindow.isMinimized()) {
+        mainWindow.restore();
+        mainWindow.show();
+    }
+    mainWindow.focus();
+    if (!mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.send('voice:trigger');
+    }
+}
 function registerToggleShortcut(accelerator) {
     const next = accelerator.trim() || 'CommandOrControl+Space';
     electron_1.globalShortcut.unregisterAll();
@@ -36,14 +50,13 @@ function registerToggleShortcut(accelerator) {
         shortcutReady = electron_1.globalShortcut.register(next, toggleWindow);
         if (shortcutReady) {
             activeShortcut = next;
-            return true;
         }
     }
     catch {
         shortcutReady = false;
     }
     // Fallback to previous working shortcut if registration failed
-    if (next !== activeShortcut) {
+    if (!shortcutReady && next !== activeShortcut) {
         try {
             shortcutReady = electron_1.globalShortcut.register(activeShortcut, toggleWindow);
         }
@@ -51,7 +64,13 @@ function registerToggleShortcut(accelerator) {
             shortcutReady = false;
         }
     }
-    return false;
+    try {
+        electron_1.globalShortcut.register('CommandOrControl+Shift+V', triggerVoice);
+    }
+    catch {
+        // Ignore if already claimed by another app.
+    }
+    return shortcutReady;
 }
 function createTrayIcon() {
     // Minimal 16x16 accent ring PNG/SVG fallback

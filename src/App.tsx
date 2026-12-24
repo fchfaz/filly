@@ -60,6 +60,7 @@ export default function App() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const manualStopRef = useRef(false);
   const sendMessageRef = useRef<((overrideText?: string) => Promise<void>) | null>(null);
+  const toggleRecordingRef = useRef<(() => Promise<void>) | null>(null);
 
   const busy = loading || transcribing;
 
@@ -523,6 +524,14 @@ export default function App() {
     }
     await startRecording(input.trim(), 1500, false);
   };
+  toggleRecordingRef.current = toggleRecording;
+
+  useEffect(() => {
+    if (!window.filly?.onVoiceTrigger) return;
+    return window.filly.onVoiceTrigger(() => {
+      void toggleRecordingRef.current?.();
+    });
+  }, []);
 
   const composerHint = listening ? t.listeningHint : transcribing ? t.transcribingHint : t.askPlaceholder;
 

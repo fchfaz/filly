@@ -35,6 +35,21 @@ function toggleWindow() {
   }
 }
 
+function triggerVoice() {
+  if (!mainWindow) {
+    createWindow();
+    return;
+  }
+  if (!mainWindow.isVisible() || mainWindow.isMinimized()) {
+    mainWindow.restore();
+    mainWindow.show();
+  }
+  mainWindow.focus();
+  if (!mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('voice:trigger');
+  }
+}
+
 function registerToggleShortcut(accelerator: string): boolean {
   const next = accelerator.trim() || 'CommandOrControl+Space';
   globalShortcut.unregisterAll();
@@ -42,20 +57,24 @@ function registerToggleShortcut(accelerator: string): boolean {
     shortcutReady = globalShortcut.register(next, toggleWindow);
     if (shortcutReady) {
       activeShortcut = next;
-      return true;
     }
   } catch {
     shortcutReady = false;
   }
   // Fallback to previous working shortcut if registration failed
-  if (next !== activeShortcut) {
+  if (!shortcutReady && next !== activeShortcut) {
     try {
       shortcutReady = globalShortcut.register(activeShortcut, toggleWindow);
     } catch {
       shortcutReady = false;
     }
   }
-  return false;
+  try {
+    globalShortcut.register('CommandOrControl+Shift+V', triggerVoice);
+  } catch {
+    // Ignore if already claimed by another app.
+  }
+  return shortcutReady;
 }
 
 function createTrayIcon() {

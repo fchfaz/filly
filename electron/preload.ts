@@ -26,4 +26,9 @@ contextBridge.exposeInMainWorld('filly', {
   },
   transcribe: (req: unknown) => ipcRenderer.invoke('ai:transcribe', req),
   tts: (req: unknown) => ipcRenderer.invoke('ai:tts', req),
+  onVoiceTrigger: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('voice:trigger', listener);
+    return () => ipcRenderer.removeListener('voice:trigger', listener);
+  },
 });
