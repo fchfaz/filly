@@ -162,9 +162,13 @@ export default function App() {
 
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const speakTokenRef = useRef(0);
+  const ttsQueueRef = useRef<string[]>([]);
+  const ttsPlayingRef = useRef(false);
 
   const stopSpeaking = () => {
     speakTokenRef.current += 1;
+    ttsQueueRef.current = [];
+    ttsPlayingRef.current = false;
     window.speechSynthesis?.cancel();
     if (audioPlayerRef.current) {
       audioPlayerRef.current.pause();
@@ -172,67 +176,66 @@ export default function App() {
     }
   };
 
-  const splitIntoSpeechChunks = (text: string): string[] => {
-    const clean = text.replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!clean) return [];
-    // Split on English, Indonesian, or Japanese sentence endings.
-    const parts = clean.split(/(?<=[.!?。！？])\s+/).map((s) => s.trim()).filter(Boolean);
-    return parts.length ? parts : [clean];
+  const cleanForSpeech = (text: string) =>
+    text.replace(/[`*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const drainTtsQueue = async (token: number) => {
+    if (ttsPlayingRef.current) return;
+    ttsPlayingRef.current = true;
+    try {
+      while (ttsQueueRef.current.length > 0) {
+        if (speakTokenRef.current !== token) return;
+        const sentence = ttsQueueRef.current.shift()!;
+        if (!sentence) continue;
+
+        if (window.filly?.tts && apiKey.trim()) {
+          try {
+            const current = await window.filly.tts({ text: sentence, apiKey, language });
+            if (speakTokenRef.current !== token) return;
+            await new Promise<void>((resolve, reject) => {
+              const audio = new Audio(`data:${current.mimeType};base64,${current.data}`);
+              audioPlayerRef.current = audio;
+              audio.onended = () => {
+                if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
+                resolve();
+              };
+              audio.onerror = () => {
+                if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
+                reject(new Error('Audio playback failed'));
+              };
+              audio.play().catch(reject);
+            });
+            continue;
+          } catch {
+            if (speakTokenRef.current !== token) return;
+            // Fall through to local speechSynthesis on error.
+          }
+        }
+
+        if (!('speechSynthesis' in window) || speakTokenRef.current !== token) return;
+        await new Promise<void>((resolve) => {
+          const utterance = new SpeechSynthesisUtterance(sentence);
+          const localeMap: Record<Language, string> = { en: 'en-US', id: 'id-ID', ja: 'ja-JP' };
+          utterance.lang = localeMap[language];
+          const voice = pickVoice(language);
+          if (voice) utterance.voice = voice;
+          utterance.rate = 1.0;
+          utterance.onend = () => resolve();
+          utterance.onerror = () => resolve();
+          window.speechSynthesis.speak(utterance);
+        });
+      }
+    } finally {
+      if (speakTokenRef.current === token) ttsPlayingRef.current = false;
+    }
   };
 
-  const speak = async (text: string) => {
-    if (!voiceEnabled) return;
-    stopSpeaking();
-    const token = speakTokenRef.current;
-    const chunks = splitIntoSpeechChunks(text);
-    if (!chunks.length) return;
-
-    // Try Gemini neural TTS with sentence-level prefetching for low latency.
-    if (window.filly?.tts && apiKey.trim()) {
-      try {
-        let nextPromise: Promise<{ mimeType: string; data: string }> | null =
-          window.filly.tts({ text: chunks[0], apiKey, language });
-
-        for (let i = 0; i < chunks.length; i++) {
-          if (speakTokenRef.current !== token) return;
-          const current = await nextPromise!;
-          if (speakTokenRef.current !== token) return;
-
-          // Prefetch the next sentence while the current one plays.
-          nextPromise =
-            i + 1 < chunks.length
-              ? window.filly.tts({ text: chunks[i + 1], apiKey, language })
-              : null;
-
-          await new Promise<void>((resolve, reject) => {
-            const audio = new Audio(`data:${current.mimeType};base64,${current.data}`);
-            audioPlayerRef.current = audio;
-            audio.onended = () => {
-              if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
-              resolve();
-            };
-            audio.onerror = () => {
-              if (audioPlayerRef.current === audio) audioPlayerRef.current = null;
-              reject(new Error('Audio playback failed'));
-            };
-            audio.play().catch(reject);
-          });
-        }
-        return;
-      } catch {
-        if (speakTokenRef.current !== token) return;
-        // Fallback to local speechSynthesis if TTS API fails or is rate-limited.
-      }
-    }
-
-    if (!('speechSynthesis' in window) || speakTokenRef.current !== token) return;
-    const utterance = new SpeechSynthesisUtterance(chunks.join(' '));
-    const localeMap: Record<Language, string> = { en: 'en-US', id: 'id-ID', ja: 'ja-JP' };
-    utterance.lang = localeMap[language];
-    const voice = pickVoice(language);
-    if (voice) utterance.voice = voice;
-    utterance.rate = 1.0;
-    window.speechSynthesis.speak(utterance);
+  const enqueueSpeech = (text: string, token: number) => {
+    if (!voiceEnabled || speakTokenRef.current !== token) return;
+    const clean = cleanForSpeech(text);
+    if (!clean) return;
+    ttsQueueRef.current.push(clean);
+    void drainTtsQueue(token);
   };
 
   const addError = (err: unknown) =>
@@ -264,6 +267,9 @@ export default function App() {
     setLoading(true);
 
     let streamedText = '';
+    let speechBuffer = '';
+    stopSpeaking();
+    const speechToken = speakTokenRef.current;
     const streamedTools: NonNullable<Message['toolLogs']> = [];
     let rafId: number | null = null;
     let unsubChunk: (() => void) | undefined;
@@ -285,6 +291,13 @@ export default function App() {
       unsubChunk = window.filly.onChatChunk(({ requestId: id, delta }) => {
         if (id && id !== requestId) return;
         streamedText += delta;
+        speechBuffer += delta;
+        // Immediately enqueue complete sentences as they stream in.
+        const match = /^(.*?[.!?。！？])(?:\s+|$)/s.exec(speechBuffer);
+        if (match) {
+          enqueueSpeech(match[1], speechToken);
+          speechBuffer = speechBuffer.slice(match[0].length);
+        }
         scheduleStreamRender();
       });
       unsubTool = window.filly.onChatTool(({ requestId: id, toolLog }) => {
@@ -305,7 +318,12 @@ export default function App() {
       const nextMessages: Message[] = [...withUser, { role: 'assistant', content: res.reply, toolLogs: res.toolLogs }];
       setMessages(nextMessages);
       persistConversation(convId, nextMessages);
-      speak(res.reply);
+      // Speak any trailing text that didn't end with sentence punctuation.
+      if (speechBuffer.trim()) {
+        enqueueSpeech(speechBuffer, speechToken);
+      } else if (!streamedText) {
+        enqueueSpeech(res.reply, speechToken);
+      }
     } catch (err) {
       if (activeRequestIdRef.current === requestId) {
         addError(err);
@@ -342,6 +360,12 @@ export default function App() {
     e.preventDefault();
     setDragging(false);
     await handleFiles(e.dataTransfer.files);
+  };
+
+  const handleStop = () => {
+    activeRequestIdRef.current = null;
+    setLoading(false);
+    stopSpeaking();
   };
 
   const handleNewChat = () => {
@@ -644,9 +668,15 @@ export default function App() {
                 placeholder={composerHint}
                 className="min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-white placeholder:text-muted focus:outline-none"
               />
-              <button type="submit" disabled={busy || (!input.trim() && attachments.length === 0)} aria-label={t.send} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition disabled:bg-white/10 disabled:text-muted">
-                <ArrowUp className="h-4 w-4" />
-              </button>
+              {loading ? (
+                <button type="button" onClick={handleStop} aria-label={t.stopGenerating} title={t.stopGenerating} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/20 text-red-300 transition hover:bg-red-500/30">
+                  <Square className="h-4 w-4" />
+                </button>
+              ) : (
+                <button type="submit" disabled={busy || (!input.trim() && attachments.length === 0)} aria-label={t.send} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-ink transition disabled:bg-white/10 disabled:text-muted">
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
             </form>
           </footer>
         </div>

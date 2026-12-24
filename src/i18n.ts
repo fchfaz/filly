@@ -31,6 +31,7 @@ export const TRANSLATIONS: Record<
     voiceInput: string;
     stopRecording: string;
     send: string;
+    stopGenerating: string;
     thinking: string;
   }
 > = {
@@ -57,6 +58,7 @@ export const TRANSLATIONS: Record<
     voiceInput: 'Voice input',
     stopRecording: 'Stop recording',
     send: 'Send',
+    stopGenerating: 'Stop',
     thinking: 'Filly is thinking',
   },
   id: {
@@ -82,6 +84,7 @@ export const TRANSLATIONS: Record<
     voiceInput: 'Input suara',
     stopRecording: 'Hentikan rekaman',
     send: 'Kirim',
+    stopGenerating: 'Berhenti',
     thinking: 'Filly sedang berpikir',
   },
   ja: {
@@ -107,6 +110,7 @@ export const TRANSLATIONS: Record<
     voiceInput: '音声入力',
     stopRecording: '録音を停止',
     send: '送信',
+    stopGenerating: '停止',
     thinking: 'Fillyが考えています',
   },
 };
