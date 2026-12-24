@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body { @apply bg-ink font-sans text-slate-100 antialiased; user-select: none; }
+
+@layer components {
+  .icon-btn {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-white/5 hover:text-white disabled:pointer-events-none disabled:opacity-30;
+  }
+  .icon-btn > svg { @apply h-4 w-4; }
+}
+
+button:focus-visible, summary:focus-visible { outline: 1px solid #7df9e2; outline-offset: 2px; }
+
+.ambient {
+  background: radial-gradient(ellipse 90% 50% at 50% 110%, rgba(125, 249, 226, 0.07), transparent 70%);
+}
+
+/* Filly's presence: a thin ring with one orbiting arc */
+.orb {
+  position: relative;
+  width: clamp(72px, 18vmin, 128px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: radial-gradient(circle, rgba(125, 249, 226, 0.9) 0 3%, rgba(125, 249, 226, 0.14) 4%, transparent 60%);
+}
+.orb::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  border-top-color: #7df9e2;
+  animation: spin 9s linear infinite;
+}
+.orb-active::before { animation-duration: 1.2s; }
+
+.scan {
+  height: 1px;
+  width: 8rem;
+  background: linear-gradient(90deg, transparent, #7df9e2, transparent) no-repeat;
+  background-size: 50% 100%;
+  animation: scan 1.1s ease-in-out infinite alternate;
+}
+.rise { animation: rise 0.25s ease-out; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes scan { from { background-position: 0 0; } to { background-position: 100% 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .orb::before, .rise { animation: none; }
+}
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+
+.drag-region { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }

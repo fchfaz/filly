@@ -1,0 +1,112 @@
+export type Language = 'en' | 'id' | 'ja';
+
+export const LANGUAGE_OPTIONS: Array<{ value: Language; label: string }> = [
+  { value: 'en', label: 'English' },
+  { value: 'id', label: 'Bahasa Indonesia' },
+  { value: 'ja', label: '日本語 (Japanese)' },
+];
+
+export const TRANSLATIONS: Record<
+  Language,
+  {
+    howCanIHelp: string;
+    addApiKey: string;
+    suggestions: [string, string, string];
+    askPlaceholder: string;
+    listeningHint: string;
+    transcribingHint: string;
+    settings: string;
+    closeSettings: string;
+    apiKeyLabel: string;
+    apiKeyPlaceholder: string;
+    apiKeyHelp: string;
+    shortcutLabel: string;
+    shortcutError: string;
+    modelLabel: string;
+    languageLabel: string;
+    spokenReplies: string;
+    done: string;
+    attachFile: string;
+    captureScreenshot: string;
+    voiceInput: string;
+    stopRecording: string;
+    send: string;
+    thinking: string;
+  }
+> = {
+  en: {
+    howCanIHelp: 'How can I help?',
+    addApiKey: 'Add your Gemini API key to start',
+    suggestions: ['Check system status', 'List my home directory', 'Open GitHub in browser'],
+    askPlaceholder: 'Ask Filly',
+    listeningHint: 'Listening… speak and pause to send',
+    transcribingHint: 'Transcribing…',
+    settings: 'Settings',
+    closeSettings: 'Close settings',
+    apiKeyLabel: 'Gemini API key (stored encrypted via OS keychain)',
+    apiKeyPlaceholder: 'Paste your key',
+    apiKeyHelp: 'Create one at aistudio.google.com/apikey',
+    shortcutLabel: 'Toggle shortcut',
+    shortcutError: 'Could not register that shortcut.',
+    modelLabel: 'Model',
+    languageLabel: 'Language',
+    spokenReplies: 'Spoken replies',
+    done: 'Done',
+    attachFile: 'Attach file',
+    captureScreenshot: 'Capture screenshot',
+    voiceInput: 'Voice input',
+    stopRecording: 'Stop recording',
+    send: 'Send',
+    thinking: 'Filly is thinking',
+  },
+  id: {
+    howCanIHelp: 'Ada yang bisa saya bantu?',
+    addApiKey: 'Tambahkan API key Gemini Anda untuk memulai',
+    suggestions: ['Cek status sistem', 'Lihat isi folder home', 'Buka GitHub di browser'],
+    askPlaceholder: 'Tanya Filly',
+    listeningHint: 'Mendengarkan… bicara lalu jeda untuk kirim',
+    transcribingHint: 'Mentranskripsi…',
+    settings: 'Pengaturan',
+    closeSettings: 'Tutup pengaturan',
+    apiKeyLabel: 'API key Gemini (disimpan terenkripsi via OS keychain)',
+    apiKeyPlaceholder: 'Tempel key Anda',
+    apiKeyHelp: 'Buat di aistudio.google.com/apikey',
+    shortcutLabel: 'Pintasan buka/tutup',
+    shortcutError: 'Tidak dapat mendaftarkan pintasan tersebut.',
+    modelLabel: 'Model',
+    languageLabel: 'Bahasa',
+    spokenReplies: 'Balasan suara',
+    done: 'Selesai',
+    attachFile: 'Lampirkan file',
+    captureScreenshot: 'Tangkap layar',
+    voiceInput: 'Input suara',
+    stopRecording: 'Hentikan rekaman',
+    send: 'Kirim',
+    thinking: 'Filly sedang berpikir',
+  },
+  ja: {
+    howCanIHelp: '何かお手伝いできますか？',
+    addApiKey: 'Gemini APIキーを追加して始めましょう',
+    suggestions: ['システム状態を確認', 'ホームディレクトリを表示', 'ブラウザでGitHubを開く'],
+    askPlaceholder: 'Fillyに質問',
+    listeningHint: '聞いています… 話し終えて一拍置くと送信されます',
+    transcribingHint: '文字起こし中…',
+    settings: '設定',
+    closeSettings: '設定を閉じる',
+    apiKeyLabel: 'Gemini APIキー（OSキーチェーンで暗号化保存）',
+    apiKeyPlaceholder: 'キーを貼り付け',
+    apiKeyHelp: 'aistudio.google.com/apikey で作成できます',
+    shortcutLabel: '表示切り替えショートカット',
+    shortcutError: 'そのショートカットは登録できませんでした。',
+    modelLabel: 'モデル',
+    languageLabel: '言語',
+    spokenReplies: '音声読み上げ',
+    done: '完了',
+    attachFile: 'ファイルを添付',
+    captureScreenshot: 'スクリーンショット',
+    voiceInput: '音声入力',
+    stopRecording: '録音を停止',
+    send: '送信',
+    thinking: 'Fillyが考えています',
+  },
+};

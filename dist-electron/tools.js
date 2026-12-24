@@ -1,0 +1,264 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.fillyTools = void 0;
+exports.getSystemInfo = getSystemInfo;
+exports.executeTool = executeTool;
+const electron_1 = require("electron");
+const path_1 = __importDefault(require("path"));
+const os_1 = __importDefault(require("os"));
+const promises_1 = __importDefault(require("fs/promises"));
+const child_process_1 = require("child_process");
+const util_1 = require("util");
+const execAsync = (0, util_1.promisify)(child_process_1.exec);
+async function getSystemInfo() {
+    const cpus = os_1.default.cpus();
+    const totalMem = os_1.default.totalmem();
+    const freeMem = os_1.default.freemem();
+    const usedMem = totalMem - freeMem;
+    return {
+        hostname: os_1.default.hostname(),
+        platform: `${os_1.default.type()} ${os_1.default.release()} (${os_1.default.arch()})`,
+        cpuModel: cpus[0]?.model ?? 'Unknown',
+        cpuCores: cpus.length,
+        memoryUsedGB: +(usedMem / 1024 ** 3).toFixed(2),
+        memoryTotalGB: +(totalMem / 1024 ** 3).toFixed(2),
+        memoryUsagePercent: Math.round((usedMem / totalMem) * 100),
+        uptimeMinutes: Math.round(os_1.default.uptime() / 60),
+        homeDir: os_1.default.homedir(),
+    };
+}
+exports.fillyTools = [
+    {
+        name: 'get_system_info',
+        description: 'Get current system status including CPU, RAM usage, OS, and uptime.',
+        parametersJsonSchema: { type: 'object', properties: {} },
+    },
+    {
+        name: 'open_url',
+        description: 'Open a website URL in the user default browser.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                url: { type: 'string', description: 'The full URL to open (e.g. https://google.com)' },
+            },
+            required: ['url'],
+        },
+    },
+    {
+        name: 'list_directory',
+        description: 'List files and folders in a given directory path.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                dirPath: { type: 'string', description: 'Absolute path or ~ for home directory' },
+            },
+            required: ['dirPath'],
+        },
+    },
+    {
+        name: 'read_file',
+        description: 'Read the contents of a text file (up to 8000 characters).',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                filePath: { type: 'string', description: 'Absolute path to the file' },
+            },
+            required: ['filePath'],
+        },
+    },
+    {
+        name: 'run_shell_command',
+        description: 'Execute a non-interactive shell command on the user machine.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                command: { type: 'string', description: 'The shell command to run' },
+            },
+            required: ['command'],
+        },
+    },
+    {
+        name: 'read_clipboard',
+        description: 'Read the current text from the system clipboard.',
+        parametersJsonSchema: { type: 'object', properties: {} },
+    },
+    {
+        name: 'write_clipboard',
+        description: 'Copy text to the system clipboard.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                text: { type: 'string', description: 'The text to copy to clipboard' },
+            },
+            required: ['text'],
+        },
+    },
+    {
+        name: 'search_files',
+        description: 'Search for files by name (case-insensitive substring) inside a directory.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                dirPath: { type: 'string', description: 'Directory to search (default ~)' },
+                query: { type: 'string', description: 'Filename substring to match' },
+            },
+            required: ['query'],
+        },
+    },
+    {
+        name: 'open_app',
+        description: 'Open a local file, folder, or application path using the OS default handler.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                target: { type: 'string', description: 'Absolute path or ~ path to open' },
+            },
+            required: ['target'],
+        },
+    },
+    {
+        name: 'set_reminder',
+        description: 'Show a desktop notification reminder after a delay in seconds.',
+        parametersJsonSchema: {
+            type: 'object',
+            properties: {
+                message: { type: 'string', description: 'Reminder message text' },
+                seconds: { type: 'number', description: 'Delay in seconds (1 to 86400)' },
+            },
+            required: ['message', 'seconds'],
+        },
+    },
+];
+async function searchFiles(rootDir, query, maxResults = 30, maxDepth = 4) {
+    const lower = query.toLowerCase();
+    const matches = [];
+    const skip = new Set(['node_modules', '.git', '.cache', 'dist', 'dist-electron']);
+    async function walk(dir, depth) {
+        if (depth > maxDepth || matches.length >= maxResults)
+            return;
+        let entries;
+        try {
+            entries = await promises_1.default.readdir(dir, { withFileTypes: true });
+        }
+        catch {
+            return;
+        }
+        for (const entry of entries) {
+            if (matches.length >= maxResults)
+                break;
+            const full = path_1.default.join(dir, entry.name);
+            if (entry.name.toLowerCase().includes(lower)) {
+                matches.push(full);
+            }
+            if (entry.isDirectory() && !skip.has(entry.name)) {
+                await walk(full, depth + 1);
+            }
+        }
+    }
+    await walk(rootDir, 0);
+    return matches;
+}
+const expandHome = (p) => p === '~' || p.startsWith('~/') || p.startsWith('~\\') ? path_1.default.join(os_1.default.homedir(), p.slice(1)) : p;
+/** The model must not touch files or the shell without an explicit yes from the user. */
+async function approve(action, detail) {
+    const options = {
+        type: 'warning',
+        buttons: ['Deny', 'Allow once'],
+        defaultId: 0,
+        cancelId: 0,
+        message: `Filly wants to ${action}`,
+        detail,
+    };
+    const win = electron_1.BrowserWindow.getAllWindows()[0];
+    const { response } = win ? await electron_1.dialog.showMessageBox(win, options) : await electron_1.dialog.showMessageBox(options);
+    if (response !== 1)
+        throw new Error('The user denied this action.');
+}
+async function executeTool(name, args) {
+    try {
+        switch (name) {
+            case 'get_system_info':
+                return JSON.stringify(await getSystemInfo(), null, 2);
+            case 'open_url': {
+                const url = String(args.url || '');
+                if (!/^https?:\/\//i.test(url))
+                    throw new Error('Only http and https URLs can be opened.');
+                await electron_1.shell.openExternal(url);
+                return JSON.stringify({ opened: url });
+            }
+            case 'list_directory': {
+                const dirPath = expandHome(String(args.dirPath || os_1.default.homedir()));
+                const entries = await promises_1.default.readdir(dirPath, { withFileTypes: true });
+                return JSON.stringify(entries.slice(0, 50).map((e) => ({
+                    name: e.name,
+                    type: e.isDirectory() ? 'dir' : 'file',
+                })), null, 2);
+            }
+            case 'read_file': {
+                const filePath = expandHome(String(args.filePath || '').trim());
+                if (!filePath)
+                    throw new Error('File path is required.');
+                await approve('read a file and send its contents to Gemini', filePath);
+                const content = await promises_1.default.readFile(filePath, 'utf-8');
+                return content.slice(0, 8000);
+            }
+            case 'run_shell_command': {
+                const command = String(args.command || '').trim();
+                if (!command)
+                    throw new Error('Command is required.');
+                await approve('run a shell command', command);
+                const { stdout, stderr } = await execAsync(command, { timeout: 15000 });
+                return JSON.stringify({ stdout: stdout.trim(), stderr: stderr.trim() });
+            }
+            case 'read_clipboard': {
+                await approve('read your clipboard and send it to Gemini', 'Current clipboard text');
+                return electron_1.clipboard.readText().slice(0, 8000);
+            }
+            case 'write_clipboard': {
+                const text = String(args.text ?? '');
+                electron_1.clipboard.writeText(text);
+                return JSON.stringify({ copied: true, length: text.length });
+            }
+            case 'search_files': {
+                const dirPath = expandHome(String(args.dirPath || os_1.default.homedir()));
+                const query = String(args.query || '').trim();
+                if (!query)
+                    throw new Error('Search query is required.');
+                const results = await searchFiles(dirPath, query);
+                return JSON.stringify({ count: results.length, results }, null, 2);
+            }
+            case 'open_app': {
+                const target = expandHome(String(args.target || '').trim());
+                if (!target)
+                    throw new Error('Target path is required.');
+                const err = await electron_1.shell.openPath(target);
+                if (err)
+                    throw new Error(err);
+                return JSON.stringify({ opened: target });
+            }
+            case 'set_reminder': {
+                const message = String(args.message || '').trim();
+                const seconds = Math.round(Number(args.seconds || 0));
+                if (!message)
+                    throw new Error('Reminder message is required.');
+                if (!Number.isFinite(seconds) || seconds < 1 || seconds > 86400) {
+                    throw new Error('Seconds must be between 1 and 86400.');
+                }
+                setTimeout(() => {
+                    if (electron_1.Notification.isSupported()) {
+                        new electron_1.Notification({ title: 'Filly Reminder', body: message }).show();
+                    }
+                }, seconds * 1000);
+                return JSON.stringify({ scheduled: true, message, inSeconds: seconds });
+            }
+            default:
+                return JSON.stringify({ error: `Unknown tool: ${name}` });
+        }
+    }
+    catch (err) {
+        return JSON.stringify({ error: err instanceof Error ? err.message : String(err) });
+    }
+}
